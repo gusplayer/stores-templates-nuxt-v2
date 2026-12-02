@@ -45,7 +45,10 @@ function redirectMovedStores(req, res, next) {
   // The build's own files keep loading for a page already open.
   if (url.startsWith('/_nuxt/')) return next()
 
-  const [pathname, query] = url.split('?')
+  // Only the first '?' separates the path: a value may carry another one.
+  const cut = url.indexOf('?')
+  const pathname = cut === -1 ? url : url.slice(0, cut)
+  const query = cut === -1 ? '' : url.slice(cut + 1)
   const path = RENAMED[pathname] || pathname
   const location = target.replace(/\/$/, '') + path + (query ? '?' + query : '')
 
