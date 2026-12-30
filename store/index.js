@@ -1379,6 +1379,26 @@ function preventErrorCache(res) {
   }
 }
 
+// Si el diseño quedó registrado con otro dominio (la tienda cambió de dominio),
+// la búsqueda por dominio solo trae { id, template }. Se pide de nuevo por el
+// subdominio, que no cambia: sin diseño, las plantillas 6 y 15 rompen el SSR.
+async function getWebSiteTemplateByStoreId(state, id) {
+  const { data: info } = await axios.get(
+    `${state.urlAWSsettings}/api/v1/stores/info/${id}`,
+    { timeout: API_TIMEOUT }
+  )
+  const subdomain = info?.data?.subdominio
+  if (!subdomain) return null
+
+  const { data: settings } = await axios.get(
+    `${state.urlAWSsettings}/api/v1/templates/websites/template?criteria=${encodeURIComponent(subdomain)}`,
+    { timeout: API_TIMEOUT }
+  )
+  // El subdominio debe ser de la misma tienda
+  if (settings?.data?.storeId !== id) return null
+  return settings.data.webSiteTemplate || null
+}
+
 async function getIdData(state, req, commit) {
   const protocol =
     req.headers['x-forwarded-proto'] ||
@@ -1462,15 +1482,16 @@ async function getIdData(state, req, commit) {
         response.data.data.templateNumber || response.data.data.template
 
       // Establecer isDataTemplate para dominios (igual que subdominios)
-      if (
-        template === 15 ||
-        template === 6 ||
-        response?.data?.data?.webSiteTemplate
-      ) {
+      let webSiteTemplate = response.data.data.webSiteTemplate
+      if (!webSiteTemplate && (template === 15 || template === 6)) {
+        webSiteTemplate = await getWebSiteTemplateByStoreId(state, id)
+      }
+
+      if (template === 15 || template === 6 || webSiteTemplate) {
         isDataTemplate = true
         commit(`SET_SETTINGS_BY_TEMPLATE`, {
           templateNumber: template,
-          value: response.data.data.webSiteTemplate,
+          value: webSiteTemplate,
         })
       }
     } catch (err) {
