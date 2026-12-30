@@ -1385,7 +1385,10 @@ function preventErrorCache(res) {
 async function getWebSiteTemplateByStoreId(state, id) {
   const { data: info } = await axios.get(
     `${state.urlAWSsettings}/api/v1/stores/info/${id}`,
-    { timeout: API_TIMEOUT }
+    {
+      headers: { KOMERCIA_PUBLIC_ROUTES_KEY: state.routerKey },
+      timeout: API_TIMEOUT,
+    }
   )
   const subdomain = info?.data?.subdominio
   if (!subdomain) return null
@@ -1395,8 +1398,9 @@ async function getWebSiteTemplateByStoreId(state, id) {
     { timeout: API_TIMEOUT }
   )
   // El subdominio debe ser de la misma tienda
-  if (settings?.data?.storeId !== id) return null
-  return settings.data.webSiteTemplate || null
+  const template = settings?.data
+  if ((template?.storeId || template?.id) !== id) return null
+  return template.webSiteTemplate || null
 }
 
 async function getIdData(state, req, commit) {
